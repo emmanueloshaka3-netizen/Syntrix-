@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Syntrix" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/graphite_900</item>
+    </style>
+
+    <style name="Theme.Syntrix.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/graphite_900</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_syntrix_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Syntrix</item>
+    </style>
+</resources>

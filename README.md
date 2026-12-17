@@ -1,0 +1,23 @@
+# SYNTRIX (Alpha 0.1, batch 1)
+
+Universal AI Invention and Simulation Laboratory. IMAGINE. ENGINEER. CREATE.
+
+## Build (no Android Studio needed)
+1. Create a GitHub repo and upload the contents of this folder (keep the folder layout).
+2. Open the repo's Actions tab, run "Build SYNTRIX" (it also runs on every push to main).
+3. When the run is green, download the `syntrix-debug-apk` artifact, unzip it and install the APK.
+4. If the run fails, copy the first red error from the log and send it to Claude to fix.
+
+Local build (needs JDK 17, Android SDK 35, Gradle 8.9): `gradle assembleDebug`
+
+## Stack
+Kotlin 2.0.21, AGP 8.7.3, Compose BOM 2024.12.01 (Material 3), Navigation 2.8.5,
+Room 2.6.1 (KSP), DataStore 1.1.1, Coroutines 1.9.0, core-splashscreen 1.0.1. minSdk 26, targetSdk 35.
+
+## Done in this batch
+Project skeleton, CI build, SYNTRIX theme/logo/splash, dashboard, project create/edit/open/delete
+(with confirmation), Room storage, DataStore setting, input validation.
+
+## Not done yet
+3D viewport (SceneView/Filament), primitives, manipulation, undo/redo, scene save/restore.
+The Workshop screen is an honest shell and renders no 3D.
