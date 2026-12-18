@@ -12,8 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip project
         run: |
-          mkdir /tmp/x
-          unzip -q syntrix-alpha-0.1-batch1.zip -d /tmp/x
+          ZIP=$(ls syntrix-alpha-*.zip | sort -V | tail -1)
+          echo "Using $ZIP"
+          rm -rf /tmp/x && mkdir /tmp/x
+          unzip -q "$ZIP" -d /tmp/x
           rsync -a --exclude '.github' /tmp/x/syntrix/ ./
       - uses: actions/setup-java@v4
         with:
