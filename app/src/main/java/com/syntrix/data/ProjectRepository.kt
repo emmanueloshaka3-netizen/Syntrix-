@@ -2,9 +2,12 @@ package com.syntrix.data
 
 import com.syntrix.core.ProjectValidator
 import com.syntrix.model.Project
+import com.syntrix.model.SceneData
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class ProjectRepository(
     private val dao: ProjectDao,
@@ -45,6 +48,16 @@ class ProjectRepository(
     }
 
     suspend fun delete(id: String) = dao.delete(id)
+
+    suspend fun loadScene(id: String): SceneData {
+        val entity = dao.getById(id) ?: throw NoSuchElementException("That project no longer exists")
+        return withContext(Dispatchers.Default) { SceneCodec.decode(entity.sceneJson) }
+    }
+
+    suspend fun saveScene(id: String, scene: SceneData) {
+        val json = withContext(Dispatchers.Default) { SceneCodec.encode(scene) }
+        dao.updateScene(id, json, SCENE_SCHEMA_VERSION, clock())
+    }
 
     private fun requireValid(name: String, description: String) {
         ProjectValidator.nameError(name)?.let { throw IllegalArgumentException(it) }

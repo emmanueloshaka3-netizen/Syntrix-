@@ -18,6 +18,9 @@ Room 2.6.1 (KSP), DataStore 1.1.1, Coroutines 1.9.0, core-splashscreen 1.0.1. mi
 Project skeleton, CI build, SYNTRIX theme/logo/splash, dashboard, project create/edit/open/delete
 (with confirmation), Room storage, DataStore setting, input validation.
 
+## Batch 2 (3D viewport)
+SceneView 2.2.1 viewport: ground grid + axes, orbit/zoom/pan, add cube/sphere/cylinder, select via list or tap, scene saved to Room and restored on reopen.
+
 ## Not done yet
-3D viewport (SceneView/Filament), primitives, manipulation, undo/redo, scene save/restore.
-The Workshop screen is an honest shell and renders no 3D.
+Move/rotate/resize with numeric fields, rename, material, duplicate, delete, undo/redo.
+Hierarchy is stored in the file format (parentId) but shown as a flat list.

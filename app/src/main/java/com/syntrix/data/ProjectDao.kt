@@ -25,4 +25,7 @@ interface ProjectDao {
 
     @Query("DELETE FROM projects WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("UPDATE projects SET sceneJson = :json, sceneSchemaVersion = :version, modifiedAt = :modifiedAt WHERE id = :id")
+    suspend fun updateScene(id: String, json: String, version: Int, modifiedAt: Long)
 }
