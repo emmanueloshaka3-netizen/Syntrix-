@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.syntrix.core.SceneEditor
+import com.syntrix.core.SceneHistory
 import com.syntrix.data.ProjectRepository
 import com.syntrix.model.PrimitiveType
 import com.syntrix.model.Project
@@ -34,7 +36,11 @@ data class WorkshopUiState(
     val sceneReady: Boolean = false,
     val sceneError: String? = null,
     val selectedId: String? = null,
-)
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+) {
+    val selected: SceneObject? get() = scene.objects.firstOrNull { it.id == selectedId }
+}
 
 class WorkshopViewModel(
     private val repository: ProjectRepository,
@@ -48,6 +54,7 @@ class WorkshopViewModel(
     val events: Flow<String> = _events.receiveAsFlow()
 
     private val saveMutex = Mutex()
+    private val history = SceneHistory()
 
     init {
         viewModelScope.launch {
@@ -69,12 +76,16 @@ class WorkshopViewModel(
         }
     }
 
+    // ---- selection ----
+
     fun select(id: String?) {
         _state.update { state ->
             val valid = id != null && state.scene.objects.any { it.id == id }
             state.copy(selectedId = if (valid) id else null)
         }
     }
+
+    // ---- editing (each call is one undo step) ----
 
     fun addObject(type: PrimitiveType) {
         val state = _state.value
@@ -88,8 +99,100 @@ class WorkshopViewModel(
             // Spread new objects out on the grid so they do not overlap.
             position = Vec3(((index % 5) - 2) * 1.5f, 0.5f, -(index / 5) * 1.5f),
         )
-        val scene = SceneData(state.scene.objects + obj)
-        _state.update { it.copy(scene = scene, selectedId = obj.id) }
+        applyEdit(SceneData(state.scene.objects + obj), obj.id)
+    }
+
+    fun renameSelected(name: String) {
+        val error = SceneEditor.nameError(name)
+        if (error != null) {
+            _events.trySend(error)
+            return
+        }
+        editSelected { it.copy(name = name.trim()) }
+    }
+
+    fun setPosition(x: Float, y: Float, z: Float) = editSelected {
+        it.copy(position = Vec3(x.limit(SceneEditor.POSITION_RANGE), y.limit(SceneEditor.POSITION_RANGE), z.limit(SceneEditor.POSITION_RANGE)))
+    }
+
+    fun setRotation(x: Float, y: Float, z: Float) = editSelected {
+        it.copy(rotationDeg = Vec3(x.limit(SceneEditor.ROTATION_RANGE), y.limit(SceneEditor.ROTATION_RANGE), z.limit(SceneEditor.ROTATION_RANGE)))
+    }
+
+    fun setDimensions(x: Float, y: Float, z: Float) = editSelected {
+        it.copy(dimensions = Vec3(x.limit(SceneEditor.DIMENSION_RANGE), y.limit(SceneEditor.DIMENSION_RANGE), z.limit(SceneEditor.DIMENSION_RANGE)))
+    }
+
+    fun setColor(argb: Int) = editSelected { it.copy(colorArgb = argb) }
+
+    fun setMetallic(value: Float) = editSelected { it.copy(metallic = value.coerceIn(0f, 1f)) }
+
+    fun setRoughness(value: Float) = editSelected { it.copy(roughness = value.coerceIn(0f, 1f)) }
+
+    fun duplicateSelected() {
+        val state = _state.value
+        val id = state.selectedId ?: return
+        val newId = UUID.randomUUID().toString()
+        val scene = SceneEditor.duplicate(state.scene, id, newId) ?: return
+        applyEdit(scene, newId)
+    }
+
+    fun deleteSelected() {
+        val state = _state.value
+        val id = state.selectedId ?: return
+        applyEdit(SceneEditor.delete(state.scene, id), null)
+    }
+
+    // ---- undo / redo ----
+
+    fun undo() {
+        val state = _state.value
+        if (!state.sceneReady) return
+        history.undo(state.scene)?.let { restore(it) }
+    }
+
+    fun redo() {
+        val state = _state.value
+        if (!state.sceneReady) return
+        history.redo(state.scene)?.let { restore(it) }
+    }
+
+    // ---- internals ----
+
+    private fun Float.limit(range: ClosedFloatingPointRange<Float>): Float =
+        if (isNaN()) range.start else coerceIn(range.start, range.endInclusive)
+
+    private fun editSelected(change: (SceneObject) -> SceneObject) {
+        val state = _state.value
+        val id = state.selectedId ?: return
+        applyEdit(SceneEditor.update(state.scene, id, change))
+    }
+
+    /** Records history, publishes the new scene and saves it. No-op if nothing changed. */
+    private fun applyEdit(newScene: SceneData, newSelection: String? = _state.value.selectedId) {
+        val state = _state.value
+        if (!state.sceneReady || newScene == state.scene) return
+        history.record(state.scene)
+        _state.update {
+            it.copy(
+                scene = newScene,
+                selectedId = newSelection,
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+            )
+        }
+        persist(newScene)
+    }
+
+    private fun restore(scene: SceneData) {
+        _state.update { state ->
+            state.copy(
+                scene = scene,
+                selectedId = state.selectedId?.takeIf { id -> scene.objects.any { it.id == id } },
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+            )
+        }
         persist(scene)
     }
 

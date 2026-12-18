@@ -26,6 +26,8 @@ data class SceneObject(
     val rotationDeg: Vec3 = Vec3.ZERO,
     val dimensions: Vec3 = Vec3.ONE,
     val colorArgb: Int = DEFAULT_COLOR,
+    val metallic: Float = 0f,
+    val roughness: Float = 0.5f,
 ) {
     companion object {
         const val DEFAULT_COLOR: Int = 0xFF9FB3C8.toInt()

@@ -21,6 +21,10 @@ Project skeleton, CI build, SYNTRIX theme/logo/splash, dashboard, project create
 ## Batch 2 (3D viewport)
 SceneView 2.2.1 viewport: ground grid + axes, orbit/zoom/pan, add cube/sphere/cylinder, select via list or tap, scene saved to Room and restored on reopen.
 
+## Batch 3 (editing)
+Numeric position / rotation / size, rename, colour + metallic + roughness, duplicate, delete,
+undo/redo (snapshot history, 100 steps, per workshop session), all saved to Room.
+
 ## Not done yet
-Move/rotate/resize with numeric fields, rename, material, duplicate, delete, undo/redo.
 Hierarchy is stored in the file format (parentId) but shown as a flat list.
+Undo history is not kept after leaving the workshop.

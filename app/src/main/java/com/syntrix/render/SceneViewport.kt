@@ -41,7 +41,7 @@ fun SceneViewport(
     DisposableEffect(registry) { onDispose { registry.destroy() } }
 
     val childNodes = remember(registry, objects) { registry.sync(objects) }
-    SideEffect { registry.applyColors(objects, selectedId) }
+    SideEffect { registry.applyMaterials(objects, selectedId) }
 
     val latestTap by rememberUpdatedState(onTapObject)
 

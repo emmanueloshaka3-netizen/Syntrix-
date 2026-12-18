@@ -24,6 +24,8 @@ object SceneCodec {
                     .put("rotation", vec(o.rotationDeg))
                     .put("dimensions", vec(o.dimensions))
                     .put("color", o.colorArgb)
+                    .put("metallic", o.metallic.toDouble())
+                    .put("roughness", o.roughness.toDouble())
             )
         }
         return JSONObject()
@@ -55,6 +57,8 @@ object SceneCodec {
                         rotationDeg = readVec(o.getJSONArray("rotation")),
                         dimensions = readVec(o.getJSONArray("dimensions")),
                         colorArgb = o.getInt("color"),
+                        metallic = o.optDouble("metallic", 0.0).toFloat(),
+                        roughness = o.optDouble("roughness", 0.5).toFloat(),
                     )
                 }
             )

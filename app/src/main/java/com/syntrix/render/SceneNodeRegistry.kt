@@ -27,6 +27,8 @@ class SceneNodeRegistry(
 ) {
     private class Entry(val node: Node, val material: MaterialInstance) {
         var appliedColor: Int? = null
+        var appliedMetallic: Float? = null
+        var appliedRoughness: Float? = null
     }
 
     private val entries = LinkedHashMap<String, Entry>()
@@ -41,6 +43,10 @@ class SceneNodeRegistry(
         while (iterator.hasNext()) {
             val (id, entry) = iterator.next()
             if (id !in liveIds) {
+                // Deleted objects are parked far away at near-zero size so they cannot be seen
+                // or hit, whatever the Scene does with its node list. They are destroyed in destroy().
+                entry.node.scale = Scale(0.0001f, 0.0001f, 0.0001f)
+                entry.node.position = Position(0f, -10000f, 0f)
                 retired += entry.node
                 nodeToId.remove(entry.node)
                 iterator.remove()
@@ -55,24 +61,36 @@ class SceneNodeRegistry(
             entry.node.scale = Scale(o.dimensions.x, o.dimensions.y, o.dimensions.z)
         }
         val gridNodes = grid ?: buildGrid().also { grid = it }
-        return gridNodes + objects.mapNotNull { entries[it.id]?.node }
+        return gridNodes + objects.mapNotNull { entries[it.id]?.node } + retired
     }
 
-    /** Selected object is drawn in the highlight colour; others use their own colour. */
-    fun applyColors(objects: List<SceneObject>, selectedId: String?) {
+    /**
+     * Applies colour, metallic and roughness. The selected object is tinted toward the
+     * highlight colour so the selection is visible while its own colour still shows through.
+     */
+    fun applyMaterials(objects: List<SceneObject>, selectedId: String?) {
         for (o in objects) {
             val entry = entries[o.id] ?: continue
-            val argb = if (o.id == selectedId) HIGHLIGHT_ARGB else o.colorArgb
-            if (entry.appliedColor == argb) continue
-            entry.material.setParameter(
-                "baseColor",
-                Colors.RgbaType.SRGB,
-                ((argb shr 16) and 0xFF) / 255f,
-                ((argb shr 8) and 0xFF) / 255f,
-                (argb and 0xFF) / 255f,
-                ((argb ushr 24) and 0xFF) / 255f,
-            )
-            entry.appliedColor = argb
+            val argb = if (o.id == selectedId) mix(o.colorArgb, HIGHLIGHT_ARGB, 0.45f) else o.colorArgb
+            if (entry.appliedColor != argb) {
+                entry.material.setParameter(
+                    "baseColor",
+                    Colors.RgbaType.SRGB,
+                    ((argb shr 16) and 0xFF) / 255f,
+                    ((argb shr 8) and 0xFF) / 255f,
+                    (argb and 0xFF) / 255f,
+                    ((argb ushr 24) and 0xFF) / 255f,
+                )
+                entry.appliedColor = argb
+            }
+            if (entry.appliedMetallic != o.metallic) {
+                entry.material.setParameter("metallic", o.metallic)
+                entry.appliedMetallic = o.metallic
+            }
+            if (entry.appliedRoughness != o.roughness) {
+                entry.material.setParameter("roughness", o.roughness)
+                entry.appliedRoughness = o.roughness
+            }
         }
     }
 
@@ -86,6 +104,15 @@ class SceneNodeRegistry(
         nodeToId.clear()
         retired.clear()
         grid = null
+    }
+
+    private fun mix(from: Int, to: Int, amount: Float): Int {
+        fun channel(shift: Int): Int {
+            val a = (from shr shift) and 0xFF
+            val b = (to shr shift) and 0xFF
+            return (a + (b - a) * amount).toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     private fun createEntry(o: SceneObject): Entry {
