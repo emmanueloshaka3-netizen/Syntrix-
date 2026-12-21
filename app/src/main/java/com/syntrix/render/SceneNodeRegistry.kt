@@ -1,7 +1,6 @@
 package com.syntrix.render
 
 import androidx.compose.ui.graphics.Color
-import com.google.android.filament.Colors
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.syntrix.model.PrimitiveType
@@ -16,24 +15,28 @@ import io.github.sceneview.node.CylinderNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.SphereNode
 import java.util.IdentityHashMap
+import kotlin.math.roundToInt
 
 /**
  * Turns editable [SceneObject]s into SceneView nodes and keeps them in sync.
  * Geometry is created at unit size; object dimensions are applied as node scale.
+ *
+ * Materials are never edited by parameter name. SceneView builds each colour material itself
+ * ([MaterialLoader.createColorInstance]) and it is swapped onto the node's renderable.
  */
 class SceneNodeRegistry(
     private val engine: Engine,
     private val materials: MaterialLoader,
 ) {
-    private class Entry(val node: Node, val material: MaterialInstance) {
-        var appliedColor: Int? = null
-        var appliedMetallic: Float? = null
-        var appliedRoughness: Float? = null
-    }
+    /** Colour (ARGB), metallic x100, roughness x100. */
+    private data class MaterialKey(val argb: Int, val metallic: Int, val roughness: Int)
+
+    private class Entry(val node: Node, var appliedKey: MaterialKey)
 
     private val entries = LinkedHashMap<String, Entry>()
     private val nodeToId = IdentityHashMap<Node, String>()
     private val retired = mutableListOf<Node>()
+    private val materialCache = HashMap<MaterialKey, MaterialInstance>()
     private var grid: List<Node>? = null
 
     /** Most recent problem while building or updating nodes, for on-screen diagnostics. */
@@ -81,37 +84,17 @@ class SceneNodeRegistry(
         for (o in objects) {
             val entry = entries[o.id] ?: continue
             try {
-                applyMaterial(entry, o, selectedId)
+                val argb = if (o.id == selectedId) mix(o.colorArgb, HIGHLIGHT_ARGB, 0.45f) else o.colorArgb
+                val key = keyOf(argb, o.metallic, o.roughness)
+                if (entry.appliedKey == key) continue
+                val renderables = engine.renderableManager
+                check(renderables.hasComponent(entry.node.entity)) { "shape has no renderable" }
+                renderables.setMaterialInstanceAt(
+                    renderables.getInstance(entry.node.entity), 0, materialFor(key),
+                )
+                entry.appliedKey = key
             } catch (t: Throwable) {
                 lastError = describe(o, t)
-            }
-        }
-    }
-
-    private fun describe(o: SceneObject, t: Throwable): String =
-        "${o.name}: ${t.javaClass.simpleName}: ${t.message}"
-
-    private fun applyMaterial(entry: Entry, o: SceneObject, selectedId: String?) {
-        run {
-            val argb = if (o.id == selectedId) mix(o.colorArgb, HIGHLIGHT_ARGB, 0.45f) else o.colorArgb
-            if (entry.appliedColor != argb) {
-                entry.material.setParameter(
-                    "baseColor",
-                    Colors.RgbaType.SRGB,
-                    ((argb shr 16) and 0xFF) / 255f,
-                    ((argb shr 8) and 0xFF) / 255f,
-                    (argb and 0xFF) / 255f,
-                    ((argb ushr 24) and 0xFF) / 255f,
-                )
-                entry.appliedColor = argb
-            }
-            if (entry.appliedMetallic != o.metallic) {
-                entry.material.setParameter("metallic", o.metallic)
-                entry.appliedMetallic = o.metallic
-            }
-            if (entry.appliedRoughness != o.roughness) {
-                entry.material.setParameter("roughness", o.roughness)
-                entry.appliedRoughness = o.roughness
             }
         }
     }
@@ -125,8 +108,21 @@ class SceneNodeRegistry(
         entries.clear()
         nodeToId.clear()
         retired.clear()
+        materialCache.clear()
         grid = null
     }
+
+    private fun describe(o: SceneObject, t: Throwable): String =
+        "${o.name}: ${t.javaClass.simpleName}: ${t.message}"
+
+    private fun keyOf(argb: Int, metallic: Float, roughness: Float) =
+        MaterialKey(argb, (metallic * 100).roundToInt(), (roughness * 100).roundToInt())
+
+    /** Material instances are reused per distinct look; they are released with the engine. */
+    private fun materialFor(key: MaterialKey): MaterialInstance =
+        materialCache.getOrPut(key) {
+            materials.createColorInstance(Color(key.argb), key.metallic / 100f, key.roughness / 100f)
+        }
 
     private fun mix(from: Int, to: Int, amount: Float): Int {
         fun channel(shift: Int): Int {
@@ -138,7 +134,8 @@ class SceneNodeRegistry(
     }
 
     private fun createEntry(o: SceneObject): Entry {
-        val material = materials.createColorInstance(Color(o.colorArgb))
+        val key = keyOf(o.colorArgb, o.metallic, o.roughness)
+        val material = materialFor(key)
         val center = Position(0f, 0f, 0f)
         val node: Node = when (o.type) {
             PrimitiveType.CUBE -> CubeNode(
@@ -151,7 +148,7 @@ class SceneNodeRegistry(
                 engine, radius = 0.5f, height = 1f, center = center, materialInstance = material,
             )
         }
-        return Entry(node, material)
+        return Entry(node, key)
     }
 
     /** A 20 x 20 unit ground grid built from thin boxes, plus coloured X / Y / Z axes. */

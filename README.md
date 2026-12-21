@@ -25,6 +25,9 @@ SceneView 2.2.1 viewport: ground grid + axes, orbit/zoom/pan, add cube/sphere/cy
 Numeric position / rotation / size, rename, colour + metallic + roughness, duplicate, delete,
 undo/redo (snapshot history, 100 steps, per workshop session), all saved to Room.
 
+## Rendering note
+Materials are swapped onto renderables using SceneView-built instances (no parameter names). Instances are cached per look and released with the engine.
+
 ## Diagnostics
 A crash on the previous run is shown in a dialog on the next launch (copyable). Render errors show in red at the top of the viewport.
 
