@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.syntrix.ui.CrashReportDialog
 import com.syntrix.ui.SyntrixNavHost
 import com.syntrix.ui.theme.SyntrixTheme
 
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
             SyntrixTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SyntrixNavHost()
+                    CrashReportDialog()
                 }
             }
         }

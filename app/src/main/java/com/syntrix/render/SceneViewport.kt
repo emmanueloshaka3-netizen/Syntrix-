@@ -27,6 +27,7 @@ fun SceneViewport(
     objects: List<SceneObject>,
     selectedId: String?,
     onTapObject: (String?) -> Unit,
+    onRenderError: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val engine = rememberEngine()
@@ -41,7 +42,10 @@ fun SceneViewport(
     DisposableEffect(registry) { onDispose { registry.destroy() } }
 
     val childNodes = remember(registry, objects) { registry.sync(objects) }
-    SideEffect { registry.applyMaterials(objects, selectedId) }
+    SideEffect {
+        registry.applyMaterials(objects, selectedId)
+        onRenderError(registry.lastError)
+    }
 
     val latestTap by rememberUpdatedState(onTapObject)
 

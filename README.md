@@ -25,6 +25,9 @@ SceneView 2.2.1 viewport: ground grid + axes, orbit/zoom/pan, add cube/sphere/cy
 Numeric position / rotation / size, rename, colour + metallic + roughness, duplicate, delete,
 undo/redo (snapshot history, 100 steps, per workshop session), all saved to Room.
 
+## Diagnostics
+A crash on the previous run is shown in a dialog on the next launch (copyable). Render errors show in red at the top of the viewport.
+
 ## Not done yet
 Hierarchy is stored in the file format (parentId) but shown as a flat list.
 Undo history is not kept after leaving the workshop.

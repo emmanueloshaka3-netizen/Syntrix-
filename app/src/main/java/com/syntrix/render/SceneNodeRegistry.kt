@@ -36,8 +36,13 @@ class SceneNodeRegistry(
     private val retired = mutableListOf<Node>()
     private var grid: List<Node>? = null
 
+    /** Most recent problem while building or updating nodes, for on-screen diagnostics. */
+    var lastError: String? = null
+        private set
+
     /** Creates, updates and retires nodes so they match [objects]; returns every node to render. */
     fun sync(objects: List<SceneObject>): List<Node> {
+        lastError = null
         val liveIds = objects.mapTo(HashSet()) { it.id }
         val iterator = entries.entries.iterator()
         while (iterator.hasNext()) {
@@ -53,12 +58,16 @@ class SceneNodeRegistry(
             }
         }
         for (o in objects) {
-            val entry = entries.getOrPut(o.id) {
-                createEntry(o).also { nodeToId[it.node] = o.id }
+            try {
+                val entry = entries.getOrPut(o.id) {
+                    createEntry(o).also { nodeToId[it.node] = o.id }
+                }
+                entry.node.position = Position(o.position.x, o.position.y, o.position.z)
+                entry.node.rotation = Rotation(o.rotationDeg.x, o.rotationDeg.y, o.rotationDeg.z)
+                entry.node.scale = Scale(o.dimensions.x, o.dimensions.y, o.dimensions.z)
+            } catch (t: Throwable) {
+                lastError = describe(o, t)
             }
-            entry.node.position = Position(o.position.x, o.position.y, o.position.z)
-            entry.node.rotation = Rotation(o.rotationDeg.x, o.rotationDeg.y, o.rotationDeg.z)
-            entry.node.scale = Scale(o.dimensions.x, o.dimensions.y, o.dimensions.z)
         }
         val gridNodes = grid ?: buildGrid().also { grid = it }
         return gridNodes + objects.mapNotNull { entries[it.id]?.node } + retired
@@ -71,6 +80,19 @@ class SceneNodeRegistry(
     fun applyMaterials(objects: List<SceneObject>, selectedId: String?) {
         for (o in objects) {
             val entry = entries[o.id] ?: continue
+            try {
+                applyMaterial(entry, o, selectedId)
+            } catch (t: Throwable) {
+                lastError = describe(o, t)
+            }
+        }
+    }
+
+    private fun describe(o: SceneObject, t: Throwable): String =
+        "${o.name}: ${t.javaClass.simpleName}: ${t.message}"
+
+    private fun applyMaterial(entry: Entry, o: SceneObject, selectedId: String?) {
+        run {
             val argb = if (o.id == selectedId) mix(o.colorArgb, HIGHLIGHT_ARGB, 0.45f) else o.colorArgb
             if (entry.appliedColor != argb) {
                 entry.material.setParameter(

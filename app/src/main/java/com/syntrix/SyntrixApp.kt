@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.syntrix.core.CrashReporter
 import com.syntrix.data.ProjectRepository
 import com.syntrix.data.SettingsStore
 import com.syntrix.data.SyntrixDatabase
@@ -21,6 +22,7 @@ class SyntrixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this)
         container = AppContainer(this)
     }
 }

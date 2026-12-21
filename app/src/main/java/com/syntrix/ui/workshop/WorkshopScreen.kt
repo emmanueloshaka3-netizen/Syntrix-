@@ -24,7 +24,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +45,7 @@ fun WorkshopScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var renderError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.events.collect { snackbar.showSnackbar(it) } }
 
     Scaffold(
@@ -83,13 +86,14 @@ fun WorkshopScreen(
                             objects = state.scene.objects,
                             selectedId = state.selectedId,
                             onTapObject = vm::select,
+                            onRenderError = { renderError = it },
                             modifier = Modifier.fillMaxSize(),
                         )
+                        val problem = state.sceneError ?: renderError?.let { "Render error \u2013 $it" }
                         Text(
-                            state.sceneError
-                                ?: "Drag to orbit \u00B7 pinch to zoom \u00B7 two-finger drag to pan",
+                            problem ?: "Drag to orbit \u00B7 pinch to zoom \u00B7 two-finger drag to pan",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (state.sceneError != null) {
+                            color = if (problem != null) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
