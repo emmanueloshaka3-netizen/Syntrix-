@@ -2,6 +2,7 @@ package com.syntrix.render
 
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
+import com.syntrix.core.SceneHierarchy
 import com.google.android.filament.MaterialInstance
 import com.syntrix.model.PrimitiveType
 import com.syntrix.model.SceneObject
@@ -60,12 +61,14 @@ class SceneNodeRegistry(
                 iterator.remove()
             }
         }
+        val worldPositions = SceneHierarchy.worldPositions(objects)
         for (o in objects) {
             try {
                 val entry = entries.getOrPut(o.id) {
                     createEntry(o).also { nodeToId[it.node] = o.id }
                 }
-                entry.node.position = Position(o.position.x, o.position.y, o.position.z)
+                val at = worldPositions[o.id] ?: o.position
+                entry.node.position = Position(at.x, at.y, at.z)
                 entry.node.rotation = Rotation(o.rotationDeg.x, o.rotationDeg.y, o.rotationDeg.z)
                 entry.node.scale = Scale(o.dimensions.x, o.dimensions.y, o.dimensions.z)
             } catch (t: Throwable) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -48,8 +51,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.syntrix.core.SceneEditor
+import com.syntrix.core.SceneHierarchy
 import com.syntrix.model.PrimitiveType
 import com.syntrix.model.SceneObject
 import com.syntrix.ui.theme.Teal
@@ -126,17 +131,19 @@ private fun ObjectsTab(state: WorkshopUiState, selected: SceneObject?, vm: Works
         )
         return
     }
+    val ordered = remember(objects) { SceneHierarchy.treeOrder(objects) }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(objects, key = { it.id }) { obj ->
+        items(ordered, key = { it.first.id }) { (obj, depth) ->
             FilterChip(
                 selected = obj.id == state.selectedId,
                 onClick = { vm.select(if (obj.id == state.selectedId) null else obj.id) },
-                label = { Text(obj.name) },
+                label = { Text("\u2192 ".repeat(minOf(depth, 3)) + obj.name) },
             )
         }
     }
     if (selected != null) {
         NameField(selected.name, selected.id) { vm.renameSelected(it) }
+        ParentPicker(selected, objects) { vm.setParentOfSelected(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = vm::duplicateSelected, modifier = Modifier.weight(1f)) {
                 Text("Duplicate")
@@ -151,7 +158,11 @@ private fun ObjectsTab(state: WorkshopUiState, selected: SceneObject?, vm: Works
                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("Delete", color = MaterialTheme.colorScheme.error)
+                val childCount = SceneHierarchy.descendantIds(objects, selected.id).size
+                Text(
+                    if (childCount > 0) "Delete (+$childCount)" else "Delete",
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -182,7 +193,7 @@ private fun TransformTab(o: SceneObject, vm: WorkshopViewModel) {
     val p = o.position
     val r = o.rotationDeg
     val d = o.dimensions
-    VectorRow("Position (m)", p.x, p.y, p.z, SceneEditor.POSITION_RANGE) { x, y, z -> vm.setPosition(x, y, z) }
+    VectorRow(if (o.parentId != null) "Position (m, relative to parent)" else "Position (m)", p.x, p.y, p.z, SceneEditor.POSITION_RANGE) { x, y, z -> vm.setPosition(x, y, z) }
     VectorRow("Rotation (degrees)", r.x, r.y, r.z, SceneEditor.ROTATION_RANGE) { x, y, z -> vm.setRotation(x, y, z) }
     VectorRow("Size (m)", d.x, d.y, d.z, SceneEditor.DIMENSION_RANGE) { x, y, z -> vm.setDimensions(x, y, z) }
 }
@@ -247,5 +258,31 @@ private fun SliderRow(label: String, value: Float, objectId: String, onCommit: (
             valueRange = 0f..1f,
             onValueChangeFinished = { onCommit(current) },
         )
+    }
+}
+
+@Composable
+private fun ParentPicker(selected: SceneObject, objects: List<SceneObject>, onPick: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val parentName = objects.firstOrNull { it.id == selected.parentId }?.name ?: "None (top level)"
+    val candidates = remember(objects, selected.id) {
+        objects.filter { SceneHierarchy.canParent(objects, selected.id, it.id) }
+    }
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Parent: $parentName", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("None (top level)") },
+                onClick = { open = false; onPick(null) },
+            )
+            candidates.forEach { candidate ->
+                DropdownMenuItem(
+                    text = { Text(candidate.name) },
+                    onClick = { open = false; onPick(candidate.id) },
+                )
+            }
+        }
     }
 }

@@ -28,6 +28,10 @@ undo/redo (snapshot history, 100 steps, per workshop session), all saved to Room
 ## Rendering note
 Materials are swapped onto renderables using SceneView-built instances (no parameter names). Instances are cached per look and released with the engine.
 
+## Batch 6 (hierarchy)
+Parent/child objects: parent picker, tree-ordered list, children follow parent position (rotation and scale not inherited yet), duplicate copies the subtree, delete removes children.
+See docs/ALPHA-0.1-REPORT.md and docs/ALPHA-0.2-PROMPT.md.
+
 ## Diagnostics
 A crash on the previous run is shown in a dialog on the next launch (copyable). Render errors show in red at the top of the viewport.
 

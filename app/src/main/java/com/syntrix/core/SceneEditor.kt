@@ -24,20 +24,31 @@ object SceneEditor {
         return SceneData(scene.objects.map { if (it.id == id) change(it) else it })
     }
 
-    /** Copies an object next to the original; returns null if [id] does not exist. */
-    fun duplicate(scene: SceneData, id: String, newId: String): SceneData? {
-        val index = scene.objects.indexOfFirst { it.id == id }
-        if (index < 0) return null
-        val source = scene.objects[index]
-        val copy = source.copy(
-            id = newId,
-            name = "${source.name} copy".take(MAX_NAME),
-            position = source.position.copy(
-                x = (source.position.x + 0.5f).coerceIn(POSITION_RANGE),
-                z = (source.position.z + 0.5f).coerceIn(POSITION_RANGE),
-            ),
-        )
-        return SceneData(scene.objects.toMutableList().apply { add(index + 1, copy) })
+    /**
+     * Copies an object together with everything parented under it. Returns the new scene and the
+     * id of the copied root, or null if [id] does not exist.
+     */
+    fun duplicate(scene: SceneData, id: String, newId: () -> String): Pair<SceneData, String>? {
+        if (scene.objects.none { it.id == id }) return null
+        val subtreeIds = SceneHierarchy.descendantIds(scene.objects, id) + id
+        val idMap = subtreeIds.associateWith { newId() }
+        val copies = scene.objects.filter { it.id in subtreeIds }.map { o ->
+            val isRoot = o.id == id
+            o.copy(
+                id = idMap.getValue(o.id),
+                name = if (isRoot) "${o.name} copy".take(MAX_NAME) else o.name,
+                parentId = if (isRoot) o.parentId else o.parentId?.let { idMap[it] },
+                position = if (isRoot) {
+                    o.position.copy(
+                        x = (o.position.x + 0.5f).coerceIn(POSITION_RANGE),
+                        z = (o.position.z + 0.5f).coerceIn(POSITION_RANGE),
+                    )
+                } else {
+                    o.position
+                },
+            )
+        }
+        return SceneData(scene.objects + copies) to idMap.getValue(id)
     }
 
     /** Removes an object and anything parented under it. */

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.syntrix.core.SceneEditor
+import com.syntrix.core.SceneHierarchy
 import com.syntrix.core.SceneHistory
 import com.syntrix.data.ProjectRepository
 import com.syntrix.model.PrimitiveType
@@ -132,9 +133,15 @@ class WorkshopViewModel(
     fun duplicateSelected() {
         val state = _state.value
         val id = state.selectedId ?: return
-        val newId = UUID.randomUUID().toString()
-        val scene = SceneEditor.duplicate(state.scene, id, newId) ?: return
-        applyEdit(scene, newId)
+        val (scene, newRootId) = SceneEditor.duplicate(state.scene, id) { UUID.randomUUID().toString() } ?: return
+        applyEdit(scene, newRootId)
+    }
+
+    /** Re-parents the selected object (null = top level). Invalid choices are ignored. */
+    fun setParentOfSelected(parentId: String?) {
+        val state = _state.value
+        val id = state.selectedId ?: return
+        applyEdit(SceneHierarchy.setParent(state.scene, id, parentId))
     }
 
     fun deleteSelected() {
